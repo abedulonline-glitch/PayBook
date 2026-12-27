@@ -4,60 +4,117 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PayBook</title>
-  <link rel="stylesheet" href="css/style.css?v=104">
+  <link rel="stylesheet" href="css/style.css?v=105">
 </head>
 <body>
   <div class="auth-container">
     <div class="logo">PayBook</div>
     <div id="auth-message" class="hidden"></div>
 
-    <!-- Signup Form (এটি শুরুতে লুকানো থাকবে) -->
+    <!-- Signup Form -->
     <form id="signup-form" class="hidden">
       <h2>নতুন অ্যাকাউন্ট</h2>
-      <input type="tel" id="signup-mobile" placeholder="মোবাইল নম্বর" required>
+      <input type="tel" id="signup-mobile" placeholder="মোবাইল নম্বর (১০ ডিজিট)" maxlength="10" required>
+      <input type="tel" id="signup-alt-phone" placeholder="বিকল্প মোবাইল (AltPhone, ১০ ডিজিট)" maxlength="10" required>
       <input type="text" id="signup-name" placeholder="আপনার নাম" required>
       <input type="password" id="signup-pin" placeholder="৬-ডিজিট পিন" maxlength="6" required>
       <input type="password" id="signup-panic-pin" placeholder="প্যানিক পিন (৬-ডিজিট)" maxlength="6" required>
       
       <select id="signup-security-q" required>
-        <option value="">সিকিউরিটি প্রশ্ন নির্বাচন করুন</option>
+        <option value="">সিকিউরিটি প্রশ্ন / Clue নির্বাচন করুন</option>
         <option value="childhood_friend">আপনার শৈশবের সেরা বন্ধুর নাম কী?</option>
         <option value="first_school">আপনার প্রথম স্কুলের নাম কী?</option>
         <option value="mother_tongue">আপনার মায়ের ডাকনাম কী?</option>
         <option value="birth_city">আপনি কোন শহরে জন্মগ্রহণ করেছেন?</option>
       </select>
       
-      <input type="text" id="signup-security-a" placeholder="সিকিউরিটি প্রশ্নের উত্তর" required>
+      <input type="text" id="signup-security-a" placeholder="সিকিউরিটি প্রশ্নের উত্তর / Clue Answer" required>
       <button type="submit">সাইন আপ</button>
       
       <p>ইতিমধ্যে অ্যাকাউন্ট আছে? <a href="#" id="show-login">লগইন করুন</a></p>
     </form>
 
-    <!-- Login Form (এটি শুরুতে দেখা যাবে) -->
+    <!-- Login Form -->
     <form id="login-form">
       <h2>লগইন</h2>
-      <input type="tel" id="login-mobile" placeholder="মোবাইল নম্বর" required>
+      <input type="tel" id="login-mobile" placeholder="মোবাইল নম্বর" maxlength="10" required>
       <input type="password" id="login-pin" placeholder="৬-ডিজিট পিন" maxlength="6" required>
       <button type="submit">লগইন</button>
       
       <p>নতুন? <a href="#" id="show-signup">অ্যাকাউন্ট খুলুন</a></p>
+      <p><a href="#" id="show-forgot">পিন ভুলে গেছেন?</a></p>
+    </form>
+
+    <!-- 3-Step PIN Recovery Form -->
+    <form id="recovery-form" class="hidden">
+      <h2>পিন রিকভারি</h2>
+
+      <!-- Step 1: Phone -->
+      <div id="recovery-step-1">
+        <p style="margin-top:0; font-size:14px; text-align:left;">ধাপ ১: মোবাইল নম্বর দিন</p>
+        <input type="tel" id="recovery-mobile" placeholder="মোবাইল নম্বর (১০ ডিজিট)" maxlength="10">
+        <button type="button" id="recovery-step1-btn">পরবর্তী</button>
+      </div>
+
+      <!-- Step 2: Clue + AltPhone -->
+      <div id="recovery-step-2" class="hidden">
+        <p style="margin-top:0; font-size:14px; text-align:left;">ধাপ ২: Clue ও বিকল্প নম্বর যাচাই</p>
+        <p id="recovery-clue-label" style="font-weight:bold; font-size:14px; margin-bottom:8px; text-align:left;"></p>
+        <input type="tel" id="recovery-altphone" placeholder="বিকল্প মোবাইল (AltPhone)" maxlength="10">
+        <input type="text" id="recovery-answer" placeholder="Clue / সিকিউরিটি প্রশ্নের উত্তর">
+        <button type="button" id="recovery-step2-btn">যাচাই করুন</button>
+        <button type="button" id="recovery-back-to-1" style="background:#eee;color:#333;margin-top:8px;">পেছনে যান</button>
+      </div>
+
+      <!-- Step 3: New PIN -->
+      <div id="recovery-step-3" class="hidden">
+        <p style="margin-top:0; font-size:14px; text-align:left;">ধাপ ৩: নতুন পিন সেট করুন</p>
+        <input type="password" id="recovery-new-pin" placeholder="নতুন ৬-ডিজিট পিন" maxlength="6">
+        <input type="password" id="recovery-confirm-pin" placeholder="আবার নতুন পিন লিখুন" maxlength="6">
+        <button type="button" id="recovery-step3-btn">পিন রিসেট করুন</button>
+      </div>
+
+      <p><a href="#" id="back-to-login">← লগইনে ফিরে যান</a></p>
     </form>
   </div>
 
-  <!-- ফর্ম পরিবর্তন করার স্ক্রিপ্ট -->
   <script>
+    // ফর্ম সুইচিং
+    const loginForm = document.getElementById('login-form');
+    const signupForm = document.getElementById('signup-form');
+    const recoveryForm = document.getElementById('recovery-form');
+
+    function hideAll() {
+      loginForm.classList.add('hidden');
+      signupForm.classList.add('hidden');
+      recoveryForm.classList.add('hidden');
+    }
+
     document.getElementById('show-signup').addEventListener('click', function(e) {
       e.preventDefault();
-      document.getElementById('login-form').classList.add('hidden');
-      document.getElementById('signup-form').classList.remove('hidden');
+      hideAll();
+      signupForm.classList.remove('hidden');
     });
+
     document.getElementById('show-login').addEventListener('click', function(e) {
       e.preventDefault();
-      document.getElementById('signup-form').classList.add('hidden');
-      document.getElementById('login-form').classList.remove('hidden');
+      hideAll();
+      loginForm.classList.remove('hidden');
+    });
+
+    document.getElementById('show-forgot').addEventListener('click', function(e) {
+      e.preventDefault();
+      hideAll();
+      recoveryForm.classList.remove('hidden');
+    });
+
+    document.getElementById('back-to-login').addEventListener('click', function(e) {
+      e.preventDefault();
+      hideAll();
+      loginForm.classList.remove('hidden');
     });
   </script>
 
-  <script type="module" src="js/auth.js?v=104"></script>
+  <script type="module" src="js/auth.js?v=105"></script>
 </body>
 </html>
