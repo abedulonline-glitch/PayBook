@@ -1,4 +1,4 @@
-import { db } from "./firebase-init.js";
+import { db, authReady } from "./firebase-init.js";
 import { collection, addDoc, query, where, getDocs, doc, getDoc, updateDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { IMGBB_API_KEY } from "./config.js";
 
@@ -23,11 +23,58 @@ if (isPanicActive) {
   document.getElementById("summary-given-title").innerText = "মোট প্রদেয় (কাঁচা ফেক)";
 }
 
-// ✅ প্যানিক মোড থেকে বের হওয়া
+// ✅ প্যানিক মোড থেকে বের হওয়া
 window.exitPanicMode = function() {
   sessionStorage.removeItem("panic_unlock_until");
   window.location.reload();
 };
+
+// ===== Auto-exit panic mode when session expires =====
+setInterval(() => {
+  if (!isPanicActive) return;
+  const until = parseInt(sessionStorage.getItem("panic_unlock_until") || "0");
+  if (Date.now() >= until) {
+    sessionStorage.removeItem("panic_unlock_until");
+    window.location.reload();
+  }
+}, 1000);
+
+// ===== ₹ Balance-এ 2.5s hold → Panic unlock =====
+(() => {
+  const balanceWrap = document.getElementById("header-balance").parentElement;
+  let holdTimer = null;
+  let holdTriggered = false;
+
+  const start = (e) => {
+    e.preventDefault();
+    holdTriggered = false;
+    if (holdTimer) return;
+    holdTimer = setTimeout(() => {
+      holdTimer = null;
+      holdTriggered = true;
+      window.location.href = "panic.html";
+    }, 2500);
+  };
+  const cancel = () => {
+    if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+  };
+
+  // Hold সফল হলে ওয়ালেট নেভিগেশন ব্লক করবে
+  balanceWrap.addEventListener("click", (e) => {
+    if (holdTriggered) {
+      e.preventDefault();
+      e.stopPropagation();
+      holdTriggered = false;
+    }
+  }, true);
+
+  balanceWrap.addEventListener("touchstart", start, { passive: false });
+  balanceWrap.addEventListener("touchend", cancel);
+  balanceWrap.addEventListener("touchcancel", cancel);
+  balanceWrap.addEventListener("mousedown", start);
+  balanceWrap.addEventListener("mouseup", cancel);
+  balanceWrap.addEventListener("mouseleave", cancel);
+})();
 
 // ✅ পিন ভেরিফাই ফাংশন
 async function verifyPanicPin(pin) {
@@ -107,6 +154,7 @@ async function syncCrossPartyData() {
 
 // ২. ডেটা লোড
 async function loadData() {
+  await authReady;
   try {
     await syncCrossPartyData();
     const partiesRef = collection(db, "parties");
@@ -138,7 +186,7 @@ async function loadGlobalSettingsAndBalance() {
       const bal = userSnap.data().walletBalance || 0;
       document.getElementById("header-balance").innerText = `₹${bal}`;
       window.userWalletBalance = bal;
-      userSalt = userSnap.data().salt; // পিন ভেরিফাইয়ের জন্য সল্ট সেভ
+      userSalt = userSnap.data().salt; // পিন ভেরিফাইয়ের জন্য সল্ট সেভ
     }
   } catch (e) { console.log("Settings error", e); }
 }
@@ -161,7 +209,7 @@ function renderDashboard() {
       if (!isPanicActive && tx.accountType !== "paka") return;
 
       let amount = tx.visibleAmount;
-      if (tx.accountType === "kacha") amount = amount / 100; // কাঁচা ১০০ দিয়ে ভাগ
+      if (tx.accountType === "kacha") amount = amount / 100; // কাঁচা ১০০ দিয়ে ভাগ
 
       if (!partyBalances[tx.partyId]) partyBalances[tx.partyId] = { given: 0, received: 0 };
       if (tx.direction === "given") {
@@ -178,7 +226,7 @@ function renderDashboard() {
   document.getElementById("total-received").innerText = `₹${totalReceived.toFixed(2)}`;
 
   if (filteredParties.length === 0) {
-    partyContainer.innerHTML = `<p style='text-align:center; color:#666; padding: 20px 0;'>কোনো ${currentTab === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'} নেই।</p>`;
+    partyContainer.innerHTML = `<p style='text-align:center; color:#666; padding: 20px 0;'>কোনো ${currentTab === 'customer' ? 'কাস্টমার' : 'সাপ্লায়ার'} নেই।</p>`;
     return;
   }
   
