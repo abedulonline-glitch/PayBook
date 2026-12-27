@@ -8,7 +8,7 @@ import {
 
 // ⬇️ Firebase Console-এ যে অ্যাডমিন ইমেইল বানিয়েছেন সেটি এখানে দিন
 //    এবং firestore.rules-এর isAdmin() ফাংশনেও একই ইমেইল দিন।
-const ADMIN_EMAIL = "admin@paybook.app";
+const ADMIN_EMAIL = "abedulonline@gmail.com";
 
 onAuthStateChanged(auth, (user) => {
   if (user && user.email === ADMIN_EMAIL) {
