@@ -1,6 +1,6 @@
 // Firebase কনফিগারেশন
 export const firebaseConfig = {
-  apiKey: "AIzaSyBWKqNG--njxrhn5FsIxhaM76Pu-TMq_C8", // AIzaSy... দিয়ে শুরু
+  apiKey: "AIzaSyDGenU1AmOFbDZbTnr26ksHoZIWd_itkEY", // AIzaSy... দিয়ে শুরু
   authDomain: "paybook-cc6be.firebaseapp.com",
   projectId: "paybook-cc6be",
   storageBucket: "paybook-cc6be.appspot.com",
