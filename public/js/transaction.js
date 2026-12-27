@@ -1,6 +1,7 @@
-import { db } from "./firebase-init.js";
-import { collection, addDoc, doc, getDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { db, authReady } from "./firebase-init.js";
+import { collection, addDoc, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { IMGBB_API_KEY } from "./config.js";
+import { verifyPin } from "./crypto-utils.js";
 
 const urlParams = new URLSearchParams(window.location.search);
 const partyId = urlParams.get("partyId");
@@ -41,7 +42,7 @@ function compressImage(file) {
       img.src = event.target.result;
       img.onload = () => {
         const canvas = document.createElement("canvas");
-        const MAX_WIDTH = 800; 
+        const MAX_WIDTH = 800;
         const scaleSize = MAX_WIDTH / img.width;
         canvas.width = MAX_WIDTH;
         canvas.height = img.height * scaleSize;
@@ -50,29 +51,29 @@ function compressImage(file) {
         canvas.toBlob((blob) => {
           const compressedFile = new File([blob], "compressed_" + file.name, { type: "image/jpeg" });
           resolve(compressedFile);
-        }, "image/jpeg", 0.7); 
+        }, "image/jpeg", 0.7);
       };
     };
   });
 }
 
-cameraInput.addEventListener("change", async (e) => { 
-  if (e.target.files[0]) { 
+cameraInput.addEventListener("change", async (e) => {
+  if (e.target.files[0]) {
     const compressed = await compressImage(e.target.files[0]);
-    selectedFiles.push(compressed); 
-    renderPreview(compressed, selectedFiles.length - 1); 
-  } 
-  cameraInput.value = ""; 
+    selectedFiles.push(compressed);
+    renderPreview(compressed, selectedFiles.length - 1);
+  }
+  cameraInput.value = "";
 });
 
-galleryInput.addEventListener("change", async (e) => { 
+galleryInput.addEventListener("change", async (e) => {
   const files = Array.from(e.target.files);
   for (const file of files) {
     const compressed = await compressImage(file);
-    selectedFiles.push(compressed); 
-    renderPreview(compressed, selectedFiles.length - 1); 
+    selectedFiles.push(compressed);
+    renderPreview(compressed, selectedFiles.length - 1);
   }
-  galleryInput.value = ""; 
+  galleryInput.value = "";
 });
 
 function renderPreview(file, index) {
@@ -85,17 +86,17 @@ function renderPreview(file, index) {
       <button type="button" class="remove-btn" data-index="${index}" style="position:absolute;top:-5px;right:-5px;background:red;color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;">✕</button>
     `;
     previewContainer.appendChild(div);
-    div.querySelector('.remove-btn').onclick = function() { 
-      selectedFiles.splice(parseInt(this.dataset.index), 1); 
-      refreshPreviews(); 
+    div.querySelector('.remove-btn').onclick = function () {
+      selectedFiles.splice(parseInt(this.dataset.index), 1);
+      refreshPreviews();
     };
   };
   reader.readAsDataURL(file);
 }
 
-function refreshPreviews() { 
-  previewContainer.innerHTML = ""; 
-  selectedFiles.forEach((f, i) => renderPreview(f, i)); 
+function refreshPreviews() {
+  previewContainer.innerHTML = "";
+  selectedFiles.forEach((f, i) => renderPreview(f, i));
 }
 
 // ✅ Base64 রূপান্তর (যদি ImgBB ফেইল করে)
@@ -111,17 +112,17 @@ function getBase64(file) {
 // ✅ স্মার্ট আপলোড (ImgBB + Base64 Fallback)
 async function smartImageUpload(file) {
   try {
-    const formData = new FormData(); 
+    const formData = new FormData();
     formData.append("image", file);
     // টাইমআউট ৫ সেকেন্ড
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 5000);
-    
-    const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, { 
-      method: "POST", body: formData, signal: controller.signal 
+
+    const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+      method: "POST", body: formData, signal: controller.signal
     });
     clearTimeout(timeoutId);
-    
+
     const data = await res.json();
     if (data.success) return data.data.url;
     throw new Error("ImgBB failed");
@@ -139,24 +140,31 @@ document.getElementById("save-tx-btn").addEventListener("click", async () => {
   if (!visibleAmount || visibleAmount <= 0) return alert("সঠিক অ্যামাউন্ট দিন");
   if (accType === "paka" && selectedFiles.length === 0) return alert("পাকা হিসাবে ইমেজ প্রুফ বাধ্যতামূলক");
 
+  // ✅ Auth ready হওয়ার জন্য অপেক্ষা (Firestore rules-এর জন্য জরুরি)
+  try {
+    await authReady;
+  } catch (e) {
+    return alert("Auth সমস্যা: " + e.message);
+  }
+
   if (accType === "kacha") {
     let pin = prompt("কাঁচা এন্ট্রি করতে প্যানিক পিন দিন:");
     if (!pin) return;
     try {
       const userSnap = await getDoc(doc(db, "users", mobile));
       const user = userSnap.data();
-      const enc = new TextEncoder();
-      const keyMaterial = await crypto.subtle.importKey("raw", enc.encode(pin), "PBKDF2", false, ["deriveBits"]);
-      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: enc.encode(user.salt), iterations: 100000, hash: "SHA-256" }, keyMaterial, 256);
-      if (btoa(String.fromCharCode(...new Uint8Array(bits))) !== user.panicPinHash) return alert("ভুল প্যানিক পিন!");
+      const ok = await verifyPin(pin, user.salt, user.panicPinHash);
+      if (!ok) return alert("ভুল প্যানিক পিন!");
     } catch (e) { return alert("এরর: " + e.message); }
   }
 
   const btn = document.getElementById("save-tx-btn");
-  btn.innerText = "প্রসেস হচ্ছে..."; 
+  btn.innerText = "প্রসেস হচ্ছে...";
   btn.disabled = true;
 
   try {
+    await authReady;   // ← নতুন লাইন (নিরাপত্তার জন্য আবার)
+
     let uploadedUrls = [];
     for (let i = 0; i < selectedFiles.length; i++) {
       btn.innerText = `আপলোড (${i+1}/${selectedFiles.length})...`;
@@ -169,7 +177,7 @@ document.getElementById("save-tx-btn").addEventListener("click", async () => {
     const partyMobile = partySnap.exists() ? partySnap.data().mobile : null;
     const selectedDate = dateInput.value ? new Date(dateInput.value + 'T' + new Date().toTimeString().split(' ')[0]) : new Date();
 
-    // ডেটাবেসে সেভ (সব ফিল্ড ঠিকমতো দেওয়া হলো)
+    // ডেটাবেসে সেভ (সব ফিল্ড ঠিকমতো দেওয়া হলো)
     await addDoc(collection(db, "transactions"), {
       ownerMobile: mobile,
       partyId: partyId,
@@ -177,13 +185,13 @@ document.getElementById("save-tx-btn").addEventListener("click", async () => {
       accountType: accType,
       direction: selectedDirection,
       visibleAmount: visibleAmount,
-      imageUrls: uploadedUrls, 
+      imageUrls: uploadedUrls,
       isUploadingImages: false,
       note: note,
       date: selectedDate,
       isDeleted: false,
-      isMirrored: false, 
-      status: "pending", 
+      isMirrored: false,
+      status: "pending",
       rejectReason: "",
       deletedBy: [],
       verifiedBy: []
@@ -192,9 +200,9 @@ document.getElementById("save-tx-btn").addEventListener("click", async () => {
     alert("সফলভাবে সেভ হয়েছে!");
     history.back();
 
-  } catch (err) { 
-    alert("সমস্যা: " + err.message); 
-    btn.innerText = "সেভ করুন"; 
-    btn.disabled = false; 
+  } catch (err) {
+    alert("সমস্যা: " + err.message);
+    btn.innerText = "সেভ করুন";
+    btn.disabled = false;
   }
 });
