@@ -28,7 +28,7 @@ export const authReady = new Promise((resolve, reject) => {
   const unsub = onAuthStateChanged(auth, (user) => {
     if (user) {
       unsub();
-      resolve(user);
+      resolve(null);
     } else {
       signInAnonymously(auth)
         .then((cred) => { unsub(); resolve(cred.user); })
