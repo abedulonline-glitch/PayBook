@@ -1,115 +1,113 @@
-import { db } from "./firebase-init.js";
-import { doc, getDoc, setDoc, collection, query, where, getDocs, updateDoc, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+import { db, auth } from "./firebase-init.js";
+import {
+  signInWithEmailAndPassword, signOut, onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import {
+  doc, getDoc, setDoc, collection, query, where, getDocs, updateDoc, increment
+} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-// আপাতত সিকিউরিটির জন্য একটি স্ট্যাটিক পিন, চাইলে পরিবর্তন করতে পারেন
-const ADMIN_PIN = "1234"; 
+// ⬇️ Firebase Console-এ যে অ্যাডমিন ইমেইল বানিয়েছেন সেটি এখানে দিন
+//    এবং firestore.rules-এর isAdmin() ফাংশনেও একই ইমেইল দিন।
+const ADMIN_EMAIL = "admin@paybook.app";
 
-window.checkAdminPin = function() {
-  const pin = document.getElementById("admin-pin").value;
-  if (pin === ADMIN_PIN) {
+onAuthStateChanged(auth, (user) => {
+  if (user && user.email === ADMIN_EMAIL) {
     document.getElementById("login-screen").classList.add("hidden");
     document.getElementById("admin-panel").classList.remove("hidden");
     loadSettings();
     loadRequests();
   } else {
-    alert("ভুল পিন!");
+    document.getElementById("login-screen").style.display = "flex";
+    document.getElementById("admin-panel").classList.add("hidden");
+  }
+});
+
+window.checkAdminLogin = async function () {
+  const email    = document.getElementById("admin-email").value.trim();
+  const password = document.getElementById("admin-password").value;
+  if (!email || !password) return alert("ইমেইল ও পাসওয়ার্ড দিন");
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    // onAuthStateChanged UI সামলাবে
+  } catch (e) {
+    alert("লগইন ব্যর্থ: " + e.message);
   }
 };
 
-// ১. সেটিংস লোড ও সেভ
+window.adminLogout = async function () {
+  await signOut(auth);
+  location.reload();
+};
+
+// ===== Global Settings =====
 async function loadSettings() {
-  const docSnap = await getDoc(doc(db, "settings", "global"));
-  if (docSnap.exists()) {
-    const data = docSnap.data();
-    document.getElementById("set-upi").value = data.adminUpi || "";
-    document.getElementById("set-whatsapp").value = data.adminWhatsapp || "";
-    document.getElementById("set-edit-price").value = data.editSubPrice || "";
-    document.getElementById("set-partner-price").value = data.partnerAccessPrice || "";
-    document.getElementById("set-monthly-price").value = data.monthlySubPrice || "";
-  }
+  const snap = await getDoc(doc(db, "settings", "global"));
+  if (!snap.exists()) return;
+  const d = snap.data();
+  document.getElementById("set-upi").value          = d.adminUpi            || "";
+  document.getElementById("set-whatsapp").value     = d.adminWhatsapp       || "";
+  document.getElementById("set-edit-price").value   = d.editSubPrice        || "";
+  document.getElementById("set-partner-price").value= d.partnerAccessPrice  || "";
+  document.getElementById("set-monthly-price").value= d.monthlySubPrice     || "";
 }
 
-window.saveSettings = async function() {
-  const upi = document.getElementById("set-upi").value.trim();
-  const wa = document.getElementById("set-whatsapp").value.trim();
-  const editPrice = parseFloat(document.getElementById("set-edit-price").value) || 0;
-  const partnerPrice = parseFloat(document.getElementById("set-partner-price").value) || 0;
-  const monthlyPrice = parseFloat(document.getElementById("set-monthly-price").value) || 0;
-
+window.saveSettings = async function () {
+  const data = {
+    adminUpi:          document.getElementById("set-upi").value.trim(),
+    adminWhatsapp:     document.getElementById("set-whatsapp").value.trim(),
+    editSubPrice:      parseFloat(document.getElementById("set-edit-price").value) || 0,
+    partnerAccessPrice:parseFloat(document.getElementById("set-partner-price").value) || 0,
+    monthlySubPrice:   parseFloat(document.getElementById("set-monthly-price").value) || 0
+  };
   try {
-    await setDoc(doc(db, "settings", "global"), {
-      adminUpi: upi,
-      adminWhatsapp: wa,
-      editSubPrice: editPrice,
-      partnerAccessPrice: partnerPrice,
-      monthlySubPrice: monthlyPrice
-    }, { merge: true });
-    alert("সেটিংস সফলভাবে সেভ হয়েছে!");
-  } catch (e) {
-    alert("সেভ করতে সমস্যা: " + e.message);
-  }
+    await setDoc(doc(db, "settings", "global"), data, { merge: true });
+    alert("সেটিংস সেভ হয়েছে!");
+  } catch (e) { alert("সমস্যা: " + e.message); }
 };
 
-// ২. ওয়ালেট রিকোয়েস্ট লোড
+// ===== Wallet Requests =====
 async function loadRequests() {
-  const reqRef = collection(db, "wallet_requests");
-  const q = query(reqRef, where("status", "==", "pending"));
+  const q = query(collection(db, "wallet_requests"), where("status", "==", "pending"));
   const snap = await getDocs(q);
-  
-  const container = document.getElementById("requests-container");
+  const c = document.getElementById("requests-container");
   if (snap.empty) {
-    container.innerHTML = "<p style='text-align:center; color:#666;'>কোনো পেন্ডিং রিকোয়েস্ট নেই।</p>";
+    c.innerHTML = "<p style='text-align:center; color:#666;'>কোনো পেন্ডিং রিকোয়েস্ট নেই।</p>";
     return;
   }
-
-  container.innerHTML = "";
-  snap.forEach(docSnap => {
-    const req = docSnap.data();
+  c.innerHTML = "";
+  snap.forEach((d) => {
+    const r = d.data();
     const div = document.createElement("div");
     div.className = "request-item";
     div.innerHTML = `
       <div class="req-details">
-        <strong>মোবাইল:</strong> ${req.userMobile}<br>
-        <strong>টাকা:</strong> ₹${req.amount}<br>
-        <strong>UTR:</strong> ${req.utr}<br>
-        <a href="${req.screenshotUrl}" target="_blank" style="color: var(--primary); text-decoration: underline;">প্রুফ দেখুন</a>
+        <strong>মোবাইল:</strong> ${r.userMobile}<br>
+        <strong>টাকা:</strong> ₹${r.amount}<br>
+        <strong>UTR:</strong> ${r.utr}<br>
+        <a href="${r.screenshotUrl}" target="_blank" style="color: var(--primary); text-decoration: underline;">প্রুফ দেখুন</a>
       </div>
       <div class="req-actions">
-        <button class="btn-approve" onclick="approveRequest('${docSnap.id}', '${req.userMobile}', ${req.amount})">Approve</button>
-        <button class="btn-reject" onclick="rejectRequest('${docSnap.id}')">Reject</button>
-      </div>
-    `;
-    container.appendChild(div);
+        <button class="btn-approve" onclick="approveRequest('${d.id}','${r.userMobile}',${r.amount})">Approve</button>
+        <button class="btn-reject"  onclick="rejectRequest('${d.id}')">Reject</button>
+      </div>`;
+    c.appendChild(div);
   });
 }
 
-// ৩. রিকোয়েস্ট Approve (ইউজারের ওয়ালেটে টাকা যোগ হবে)
-window.approveRequest = async function(reqId, userMobile, amount) {
-  if (!confirm("আপনি কি নিশ্চিত টাকাটি আপনার ব্যাংকে এসেছে?")) return;
-
+window.approveRequest = async function (reqId, userMobile, amount) {
+  if (!confirm("আপনি কি নিশ্চিত টাকা ব্যাংকে এসেছে?")) return;
   try {
-    // রিকোয়েস্ট স্ট্যাটাস আপডেট
     await updateDoc(doc(db, "wallet_requests", reqId), { status: "approved" });
-    
-    // ইউজারের ওয়ালেটে টাকা যোগ
-    await updateDoc(doc(db, "users", userMobile), {
-      walletBalance: increment(amount)
-    });
-
-    alert("ওয়ালেটে টাকা যোগ হয়েছে!");
-    loadRequests(); // রিফ্রেশ
-  } catch (e) {
-    alert("সমস্যা: " + e.message);
-  }
+    await updateDoc(doc(db, "users", userMobile), { walletBalance: increment(amount) });
+    alert("ব্যালেন্স যোগ হয়েছে!");
+    loadRequests();
+  } catch (e) { alert("সমস্যা: " + e.message); }
 };
 
-// ৪. রিকোয়েস্ট Reject
-window.rejectRequest = async function(reqId) {
-  if (!confirm("আপনি কি এই রিকোয়েস্টটি রিজেক্ট করতে চান?")) return;
+window.rejectRequest = async function (reqId) {
+  if (!confirm("রিজেক্ট করবেন?")) return;
   try {
     await updateDoc(doc(db, "wallet_requests", reqId), { status: "rejected" });
-    loadRequests(); // রিফ্রেশ
-  } catch (e) {
-    alert("সমস্যা: " + e.message);
-  }
+    loadRequests();
+  } catch (e) { alert("সমস্যা: " + e.message); }
 };
