@@ -155,6 +155,21 @@ async function syncCrossPartyData() {
 // ২. ডেটা লোড
 async function loadData() {
   await authReady;
+
+  // 🔴 স্ট্যাটাস চেক (সুপার অ্যাডমিন সাসপেন্ড/ডিলিট করলে সাথে সাথে বের হয়ে যাবে)
+  try {
+    const u = await getDoc(doc(db, "users", mobile));
+    if (u.exists()) {
+      const st = u.data().status || "active";
+      if (st !== "active") {
+        localStorage.removeItem("paybook_mobile");
+        alert(st === "suspended" ? "অ্যাকাউন্ট সাসপেন্ড করা হয়েছে।" : "অ্যাকাউন্ট সক্রিয় নয়।");
+        window.location.href = "index.html";
+        return;
+      }
+    }
+  } catch (e) { console.warn("Status check failed:", e); }
+
   try {
     await syncCrossPartyData();
     const partiesRef = collection(db, "parties");
