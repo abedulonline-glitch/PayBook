@@ -1,11 +1,9 @@
 import { db, auth } from "./firebase-init.js";
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
+import { signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs, increment } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 import { SUPER_ADMIN_EMAIL } from "./config.js";
 
-const loginScreen = document.getElementById("login-screen");
 const panelScreen = document.getElementById("panel-screen");
-const loginErr = document.getElementById("login-err");
 
 let allUsers = [], allRequests = [], allWalletReqs = [];
 let allPlans = {}, saEmails = [];
@@ -20,56 +18,34 @@ const DEFAULT_PLANS = {
 };
 const PLAN_LABELS = { free: "Free", monthly: "Monthly", halfYearly: "Half Yearly", yearly: "Yearly", fiveYear: "5 Year", lifetime: "Lifetime" };
 
-// ===== AUTH STATE =====
+// ===== AUTH STATE (স্মার্ট রিডাইরেক্ট) =====
 onAuthStateChanged(auth, async (user) => {
-  if (!user || !user.email) { showLogin(); return; }
+  if (!user || !user.email) {
+    window.location.href = "index.html";
+    return;
+  }
   const ok = await checkIsSuperAdmin(user);
   if (!ok) {
     await signOut(auth);
-    showLoginErr("এই ইমেইল Super Admin হিসেবে অনুমোদিত নয়।");
-    showLogin();
+    window.location.href = "index.html";
     return;
   }
-  loginScreen.style.display = "none";
   panelScreen.classList.remove("hidden");
   await loadAll();
 });
-
-function showLogin() {
-  loginScreen.style.display = "flex";
-  panelScreen.classList.add("hidden");
-}
 
 async function checkIsSuperAdmin(user) {
   if (user.email === SUPER_ADMIN_EMAIL) return true;
   try {
     const snap = await getDoc(doc(db, "settings", "superadmins"));
-    if (snap.exists()) {
-      const emails = snap.data().emails || [];
-      return emails.includes(user.email);
-    }
+    if (snap.exists()) return (snap.data().emails || []).includes(user.email);
   } catch (e) { console.warn("SA check failed:", e); }
   return false;
 }
 
-// ===== LOGIN =====
-document.getElementById("login-btn").addEventListener("click", async () => {
-  const email = document.getElementById("admin-email").value.trim();
-  const password = document.getElementById("admin-password").value;
-  if (!email || !password) return showLoginErr("ইমেইল ও পাসওয়ার্ড দিন");
-  loginErr.style.display = "none";
-  try { await signInWithEmailAndPassword(auth, email, password); }
-  catch (e) { showLoginErr("লগইন ব্যর্থ: " + e.message); }
-});
-
-function showLoginErr(msg) {
-  loginErr.textContent = msg;
-  loginErr.style.display = "block";
-}
-
 document.getElementById("logout-btn").addEventListener("click", async () => {
   await signOut(auth);
-  location.reload();
+  window.location.href = "index.html";
 });
 
 // ===== TABS =====
