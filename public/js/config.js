@@ -10,3 +10,5 @@ export const firebaseConfig = {
 
 // ImgBB API Key
 export const IMGBB_API_KEY = "75c125179a5af1e8a6ff2ed731a39e9e";
+
+export const SUPER_ADMIN_EMAIL = "kohnoormarble18@gmail.com";
