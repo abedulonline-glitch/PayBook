@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PayBook - সাবস্ক্রিপশন</title>
+  <link rel="stylesheet" href="css/style.css?v=107">
+  <style>
+    body { background: #F4F6F9; display: block; padding-bottom: 40px; }
+    .sub-wrap { max-width: 560px; margin: 0 auto; padding: 16px; }
+    .sub-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .sub-header button { background: none; border: none; color: #97144D; font-size: 24px; width: auto; padding: 0; cursor: pointer; }
+    .sub-header h2 { margin: 0; font-size: 19px; color: #97144D; }
+    .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+    .card h3 { margin: 0 0 10px 0; font-size: 15px; color: #97144D; }
+    .expiry-box { text-align: center; padding: 14px; border-radius: 12px; margin-bottom: 14px; font-weight: 700; }
+    .expiry-ok { background: #E8F5E9; color: #2E7D32; }
+    .expiry-warn { background: #FFF3E0; color: #E65100; }
+    .expiry-danger { background: #FFEBEE; color: #D32F2F; }
+    .countdown-grid { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+    .cd-box { background: rgba(0,0,0,0.06); border-radius: 8px; padding: 6px 10px; min-width: 52px; text-align: center; }
+    .cd-box .num { font-size: 20px; font-weight: 800; }
+    .cd-box .lbl { font-size: 10px; opacity: 0.8; }
+    .plan-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .plan-card { border: 2px solid #eee; border-radius: 12px; padding: 12px; cursor: pointer; transition: all 0.15s; position: relative; }
+    .plan-card.selected { border-color: #97144D; background: #FFF5F8; }
+    .plan-card .p-name { font-weight: 700; font-size: 14px; }
+    .plan-card .p-price { font-size: 18px; font-weight: 800; color: #97144D; margin: 4px 0; }
+    .plan-card .p-meta { font-size: 11px; color: #666; line-height: 1.4; }
+    .upi-box { text-align: center; padding: 12px; background: #f9f9f9; border-radius: 12px; border: 1.5px dashed #ccc; margin-top: 10px; }
+    .upi-id { font-size: 15px; font-weight: 700; color: #97144D; }
+    .qr-img { width: 160px; height: 160px; margin: 8px auto; display: block; border-radius: 8px; }
+    .btn-primary { width: 100%; background: #97144D; color: #fff; padding: 12px; border: none; border-radius: 10px; font-weight: 700; font-size: 15px; cursor: pointer; }
+    .btn-secondary { width: 100%; background: #eee; color: #333; padding: 10px; border: none; border-radius: 10px; font-weight: 600; margin-top: 8px; cursor: pointer; }
+    .hidden { display: none !important; }
+    .req-row { font-size: 13px; padding: 8px 0; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; }
+    .chip { padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 700; }
+    .chip-pending { background: #FFF3E0; color: #E65100; }
+    .chip-approved { background: #E8F5E9; color: #2E7D32; }
+    .chip-rejected { background: #FFEBEE; color: #D32F2F; }
+  </style>
+</head>
+<body>
+  <div class="sub-wrap">
+    <div class="sub-header">
+      <button onclick="history.back()">←</button>
+      <h2>💎 সাবস্ক্রিপশন ও প্ল্যান</h2>
+    </div>
+
+    <!-- Current Plan & Countdown -->
+    <div id="expiry-banner" class="expiry-box expiry-ok">লোড হচ্ছে...</div>
+
+    <div class="card">
+      <h3>📊 বর্তমান ব্যবহার (Limits)</h3>
+      <div id="usage-info" style="font-size: 13px; color: #555; line-height: 1.7;">লোড হচ্ছে...</div>
+    </div>
+
+    <!-- Plans Selection -->
+    <div class="card">
+      <h3>💎 প্ল্যান নির্বাচন করুন</h3>
+      <div id="plan-grid" class="plan-grid"></div>
+    </div>
+
+    <!-- Payment Section (selected paid plan) -->
+    <div id="payment-card" class="card hidden">
+      <h3>💳 পেমেন্ট</h3>
+      <div style="font-size: 14px; margin-bottom: 8px;">
+        পরিশোধযোগ্য পরিমাণ: <b id="pay-amount" style="color:#97144D; font-size:18px;">₹0</b>
+        <div style="font-size:11px; color:#888;">(Base − 1) + শেষ ২ ডিজিট / 100 — যাতে ট্রানজেকশন সহজে চিহ্নিত হয়</div>
+      </div>
+
+      <div class="upi-box">
+        <p style="margin:0 0 6px; font-size:12px; color:#666;">নিচের UPI আইডিতে টাকা পাঠান</p>
+        <div class="upi-id" id="admin-upi">লোড হচ্ছে...</div>
+        <img id="upi-qr" class="qr-img" alt="UPI QR">
+        <button onclick="copyUpi()" style="background:#e0e0e0; border:none; padding:8px 14px; border-radius:8px; font-size:13px; width:auto; cursor:pointer;">📋 UPI কপি</button>
+        <a id="upi-deeplink" href="#" style="display:block; margin-top:10px; background:#1a73e8; color:#fff; padding:10px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px;">📱 UPI অ্যাপে পে করুন</a>
+      </div>
+
+      <div class="hidden" id="proof-section" style="margin-top: 12px;">
+        <label style="font-weight:700; font-size:13px; display:block; margin-bottom:6px;">✅ পেমেন্টের প্রমাণ দিন</label>
+        <input type="text" id="utr-input" placeholder="UTR / Transaction ID" style="width:100%; padding:10px; border:1.5px solid #ddd; border-radius:8px; margin-bottom:8px;">
+        <input type="file" id="proof-input" accept="image/*" style="width:100%; padding:8px; background:#f0f0f0; border-radius:8px; margin-bottom:8px;">
+        <button id="submit-sub-btn" class="btn-primary">রিকোয়েস্ট পাঠান</button>
+      </div>
+    </div>
+
+    <!-- My Requests History -->
+    <div class="card">
+      <h3>📩 আমার রিকোয়েস্টসমূহ</h3>
+      <div id="my-requests">লোড হচ্ছে...</div>
+    </div>
+  </div>
+
+  <script type="module" src="js/subscription.js?v=1"></script>
+</body>
+</html>
