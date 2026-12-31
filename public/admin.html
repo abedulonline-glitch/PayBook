@@ -3,79 +3,154 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>PayBook - Admin Panel</title>
-  <link rel="stylesheet" href="css/style.css?v=40">
+  <title>PayBook - Super Admin</title>
+  <link rel="stylesheet" href="css/style.css?v=106">
   <style>
-    /* এডমিন প্যানেলের জন্য কাস্টম স্টাইল */
     body { background: #f4f6f9; }
-    .admin-container { max-width: 600px; margin: 20px auto; padding: 16px; }
-    .admin-card { background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
-    .admin-card h3 { color: var(--primary); margin-bottom: 16px; border-bottom: 2px solid #eee; padding-bottom: 8px; }
-    .input-group { margin-bottom: 12px; }
-    .input-group label { display: block; font-size: 14px; margin-bottom: 4px; color: #555; font-weight: 600; }
-    .input-group input { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; }
-    .save-btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; width: 100%; cursor: pointer; }
-    .request-item { border: 1px solid #eee; padding: 12px; border-radius: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-    .req-details { font-size: 14px; }
-    .req-actions button { padding: 6px 12px; border: none; border-radius: 6px; color: white; font-weight: bold; cursor: pointer; margin-left: 4px; }
-    .btn-approve { background: var(--success); }
-    .btn-reject { background: var(--danger); }
+    .sa-wrap { max-width: 720px; margin: 0 auto; padding: 16px; }
+    .sa-header { display: flex; justify-content: space-between; align-items: center; background: #97144D; color: #fff; padding: 14px 16px; border-radius: 12px; margin-bottom: 16px; }
+    .sa-header h1 { font-size: 18px; margin: 0; color: #fff; }
+    .sa-header button { background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 8px 14px; border-radius: 8px; font-size: 13px; width: auto; cursor: pointer; }
+    .sa-tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 16px; padding-bottom: 4px; }
+    .sa-tabs button { background: #fff; color: #666; border: 1.5px solid #ddd; padding: 8px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; width: auto; cursor: pointer; }
+    .sa-tabs button.active { background: #97144D; color: #fff; border-color: #97144D; }
+    .sa-card { background: #fff; padding: 16px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    .sa-card h3 { color: #97144D; margin: 0 0 12px 0; font-size: 15px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .stat-box { background: #fff; padding: 16px 12px; border-radius: 10px; text-align: center; border-bottom: 3px solid #97144D; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+    .stat-box .num { font-size: 24px; font-weight: 700; color: #97144D; }
+    .stat-box .lbl { font-size: 12px; color: #666; margin-top: 4px; }
+    .tenant-item { border-bottom: 1px solid #eee; padding: 12px 0; }
+    .tenant-item:last-child { border-bottom: none; }
+    .tenant-name { font-weight: 700; font-size: 15px; }
+    .tenant-meta { font-size: 12px; color: #666; margin-top: 4px; line-height: 1.5; }
+    .tenant-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .tenant-actions button { font-size: 12px; padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer; font-weight: 600; width: auto; }
+    .btn-suspend { background: #FFF3E0; color: #E65100; }
+    .btn-activate { background: #E8F5E9; color: #2E7D32; }
+    .btn-delete { background: #FFEBEE; color: #D32F2F; }
+    .btn-restore { background: #E3F2FD; color: #1565C0; }
+    .btn-approve { background: #2E7D32; color: #fff; }
+    .btn-reject { background: #D32F2F; color: #fff; }
+    .plan-row { display: grid; grid-template-columns: 90px 1fr 1fr 1fr; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0f0f0; }
+    .plan-row input { margin: 0; padding: 6px 8px; font-size: 13px; }
+    .plan-head { font-weight: 700; color: #666; font-size: 11px; padding-bottom: 6px; }
+    .status-chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600; margin-left: 6px; }
+    .chip-active { background: #E8F5E9; color: #2E7D32; }
+    .chip-suspended { background: #FFF3E0; color: #E65100; }
+    .chip-deleted { background: #FFEBEE; color: #D32F2F; }
+    .req-item { padding: 12px; border: 1px solid #eee; border-radius: 8px; margin-bottom: 8px; }
     .hidden { display: none !important; }
+    .sa-input-row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+    .sa-input-row label { flex: 0 0 130px; font-size: 13px; }
+    .sa-input-row input { flex: 1; margin: 0; padding: 8px 10px; font-size: 14px; }
+    .email-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; background: #f9f9f9; border-radius: 6px; margin-bottom: 6px; font-size: 13px; }
+    .email-item button { background: #FFEBEE; color: #D32F2F; border: none; padding: 4px 8px; border-radius: 6px; font-size: 12px; cursor: pointer; width: auto; }
   </style>
 </head>
 <body>
 
-  <!-- লগইন স্ক্রিন -->
-<div id="login-screen" style="display: flex; justify-content: center; align-items: center; height: 100vh; flex-direction: column;">
-  <div class="admin-card" style="width: 320px; text-align: center;">
-    <h2 style="color: var(--primary); margin-bottom: 20px;">Admin Login</h2>
-    <input type="email" id="admin-email" placeholder="Admin Email" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 10px; text-align: center; font-size: 15px;">
-    <input type="password" id="admin-password" placeholder="Password" style="width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 16px; text-align: center; font-size: 15px;">
-    <button onclick="checkAdminLogin()" class="save-btn">Login</button>
-    <p style="font-size: 12px; color: #888; margin-top: 10px;">Firebase Auth Email/Password ব্যবহার করুন</p>
-  </div>
-</div>
-
-  <!-- মেইন এডমিন প্যানেল -->
-  <div id="admin-panel" class="admin-container hidden">
-    <h1 style="color: var(--primary); text-align: center; margin-bottom: 20px;">PayBook Admin</h1>
-
-    <!-- গ্লোবাল সেটিংস -->
-    <div class="admin-card">
-      <h3>⚙️ Global Settings & Pricing</h3>
-      
-      <div class="input-group">
-        <label>Admin UPI ID (পেমেন্ট নেওয়ার জন্য)</label>
-        <input type="text" id="set-upi" placeholder="example@ybl">
-      </div>
-      <div class="input-group">
-        <label>Admin WhatsApp Number (দেশের কোড সহ)</label>
-        <input type="text" id="set-whatsapp" placeholder="91XXXXXXXXXX">
-      </div>
-      <div class="input-group">
-        <label>Edit Subscription Price (₹ / মাস)</label>
-        <input type="number" id="set-edit-price" placeholder="20">
-      </div>
-      <div class="input-group">
-        <label>Partner Access Price (₹)</label>
-        <input type="number" id="set-partner-price" placeholder="50">
-      </div>
-      <div class="input-group">
-        <label>Monthly Subscription Price (₹)</label>
-        <input type="number" id="set-monthly-price" placeholder="100">
-      </div>
-      <button class="save-btn" onclick="saveSettings()">সেটিংস সেভ করুন</button>
-    </div>
-
-    <!-- ওয়ালেট রিচার্জ রিকোয়েস্ট -->
-    <div class="admin-card">
-      <h3>💳 Pending Wallet Requests</h3>
-      <div id="requests-container">
-        <p style="text-align:center; color:#666;">লোড হচ্ছে...</p>
-      </div>
+  <div id="login-screen" style="display: flex; justify-content: center; align-items: center; min-height: 100vh;">
+    <div class="sa-card" style="width: 340px; max-width: 90%; text-align: center;">
+      <h2 style="color: #97144D; margin-bottom: 8px;">Super Admin</h2>
+      <p style="font-size: 12px; color: #888; margin: 0 0 16px 0;">PayBook Control Panel</p>
+      <input type="email" id="admin-email" placeholder="Email" style="width: 100%; padding: 12px; border: 1.5px solid #ddd; border-radius: 10px; margin-bottom: 10px; font-size: 14px;">
+      <input type="password" id="admin-password" placeholder="Password" style="width: 100%; padding: 12px; border: 1.5px solid #ddd; border-radius: 10px; margin-bottom: 16px; font-size: 14px;">
+      <button id="login-btn" style="width: 100%; background: #97144D; color: #fff; padding: 12px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;">Login</button>
+      <p id="login-err" style="color: #D32F2F; font-size: 13px; margin-top: 10px; display: none;"></p>
     </div>
   </div>
 
-  <script type="module" src="js/admin.js?v=40"></script>
+  <div id="panel-screen" class="hidden">
+    <div class="sa-wrap">
+      <div class="sa-header">
+        <h1>⚡ Super Admin</h1>
+        <button id="logout-btn">Logout</button>
+      </div>
+
+      <div class="sa-tabs">
+        <button class="tab active" data-tab="overview">📊 Overview</button>
+        <button class="tab" data-tab="tenants">👥 Tenants</button>
+        <button class="tab" data-tab="plans">💎 Plans</button>
+        <button class="tab" data-tab="requests">📩 Requests</button>
+        <button class="tab" data-tab="settings">⚙️ Settings</button>
+      </div>
+
+      <div id="tab-overview" class="tab-content">
+        <div class="stat-grid">
+          <div class="stat-box"><div class="num" id="stat-total">0</div><div class="lbl">মোট ইউজার</div></div>
+          <div class="stat-box"><div class="num" id="stat-active">0</div><div class="lbl">সক্রিয়</div></div>
+          <div class="stat-box"><div class="num" id="stat-suspended">0</div><div class="lbl">সাসপেন্ড</div></div>
+          <div class="stat-box"><div class="num" id="stat-pending">0</div><div class="lbl">পেন্ডিং রিকোয়েস্ট</div></div>
+        </div>
+      </div>
+
+      <div id="tab-tenants" class="tab-content hidden">
+        <div class="sa-card">
+          <h3>👥 সব ইউজার (Tenants)</h3>
+          <input type="text" id="tenant-search" placeholder="নাম বা মোবাইল খুঁজুন..." style="width: 100%; padding: 10px; border: 1.5px solid #ddd; border-radius: 8px; margin-bottom: 12px;">
+          <div id="tenants-list">লোড হচ্ছে...</div>
+        </div>
+      </div>
+
+      <div id="tab-plans" class="tab-content hidden">
+        <div class="sa-card">
+          <h3>💎 প্ল্যান সেটিংস</h3>
+          <p style="font-size: 12px; color: #666; margin-bottom: 12px;">
+            Price, Parties Limit (Customer+Supplier), Managers Limit এডিট করুন।<br>
+            <b>Duration:</b> Monthly 30d · Half Yearly 180d · Yearly 365d · 5 Year 1825d · Free/Lifetime অপরিসীম।
+          </p>
+          <div class="plan-row plan-head">
+            <div>Plan</div>
+            <div>Price (₹)</div>
+            <div>Parties</div>
+            <div>Managers</div>
+          </div>
+          <div id="plans-editor"></div>
+          <button id="save-plans-btn" style="width: 100%; background: #97144D; color: #fff; padding: 12px; border: none; border-radius: 10px; font-weight: 700; margin-top: 12px; cursor: pointer;">সেভ করুন</button>
+        </div>
+      </div>
+
+      <div id="tab-requests" class="tab-content hidden">
+        <div class="sa-card">
+          <h3>📩 Subscription Requests</h3>
+          <div id="requests-list">লোড হচ্ছে...</div>
+        </div>
+        <div class="sa-card">
+          <h3>💰 Wallet Requests</h3>
+          <div id="wallet-requests-list">লোড হচ্ছে...</div>
+        </div>
+        <div class="sa-card">
+          <h3>🔄 Transfer Requests</h3>
+          <div id="transfer-requests-list">শীঘ্রই আসছে (ধাপ ৪)।</div>
+        </div>
+      </div>
+
+      <div id="tab-settings" class="tab-content hidden">
+        <div class="sa-card">
+          <h3>⚙️ Global Settings</h3>
+          <div class="sa-input-row"><label>Admin UPI</label><input type="text" id="set-upi" placeholder="example@ybl"></div>
+          <div class="sa-input-row"><label>Admin WhatsApp</label><input type="text" id="set-whatsapp" placeholder="91XXXXXXXXXX"></div>
+          <div class="sa-input-row"><label>Admin Phone</label><input type="text" id="set-phone" placeholder="10-digit"></div>
+          <button id="save-settings-btn" style="width: 100%; background: #97144D; color: #fff; padding: 12px; border: none; border-radius: 10px; font-weight: 700; margin-top: 8px; cursor: pointer;">সেভ করুন</button>
+        </div>
+
+        <div class="sa-card">
+          <h3>👑 Super Admins</h3>
+          <p style="font-size: 12px; color: #666; margin-bottom: 12px;">
+            Root: <b>admin@paybook.app</b> (সবসময় অনুমোদিত)<br>
+            নিচের লিস্টে ইমেইল যোগ করলে તેরাও Super Admin হতে পারবে (তবে Firebase Auth-এ ওই ইমেইলের অ্যাকাউন্ট থাকতে হবে)।
+          </p>
+          <div id="superadmins-list"></div>
+          <div style="display: flex; gap: 8px; margin-top: 10px;">
+            <input type="email" id="new-sa-email" placeholder="নতুন Super Admin ইমেইল" style="flex: 1; padding: 10px; border: 1.5px solid #ddd; border-radius: 8px; margin: 0;">
+            <button id="add-sa-btn" style="background: #97144D; color: #fff; padding: 10px 16px; border: none; border-radius: 8px; font-weight: 700; width: auto; cursor: pointer;">Add</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/admin.js?v=50"></script>
 </body>
 </html>
