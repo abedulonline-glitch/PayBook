@@ -50,17 +50,6 @@
 </head>
 <body>
 
-  <div id="login-screen" style="display: flex; justify-content: center; align-items: center; min-height: 100vh;">
-    <div class="sa-card" style="width: 340px; max-width: 90%; text-align: center;">
-      <h2 style="color: #97144D; margin-bottom: 8px;">Super Admin</h2>
-      <p style="font-size: 12px; color: #888; margin: 0 0 16px 0;">PayBook Control Panel</p>
-      <input type="email" id="admin-email" placeholder="Email" style="width: 100%; padding: 12px; border: 1.5px solid #ddd; border-radius: 10px; margin-bottom: 10px; font-size: 14px;">
-      <input type="password" id="admin-password" placeholder="Password" style="width: 100%; padding: 12px; border: 1.5px solid #ddd; border-radius: 10px; margin-bottom: 16px; font-size: 14px;">
-      <button id="login-btn" style="width: 100%; background: #97144D; color: #fff; padding: 12px; border: none; border-radius: 10px; font-weight: 700; cursor: pointer;">Login</button>
-      <p id="login-err" style="color: #D32F2F; font-size: 13px; margin-top: 10px; display: none;"></p>
-    </div>
-  </div>
-
   <div id="panel-screen" class="hidden">
     <div class="sa-wrap">
       <div class="sa-header">
@@ -98,13 +87,10 @@
           <h3>💎 প্ল্যান সেটিংস</h3>
           <p style="font-size: 12px; color: #666; margin-bottom: 12px;">
             Price, Parties Limit (Customer+Supplier), Managers Limit এডিট করুন।<br>
-            <b>Duration:</b> Monthly 30d · Half Yearly 180d · Yearly 365d · 5 Year 1825d · Free/Lifetime অপরিসীম।
+            <b>Duration:</b> Free/Lifetime অপরিসীম; Monthly 30d; Half Yearly 180d; Yearly 365d; 5 Year 1825d।
           </p>
           <div class="plan-row plan-head">
-            <div>Plan</div>
-            <div>Price (₹)</div>
-            <div>Parties</div>
-            <div>Managers</div>
+            <div>Plan</div><div>Price (₹)</div><div>Parties</div><div>Managers</div>
           </div>
           <div id="plans-editor"></div>
           <button id="save-plans-btn" style="width: 100%; background: #97144D; color: #fff; padding: 12px; border: none; border-radius: 10px; font-weight: 700; margin-top: 12px; cursor: pointer;">সেভ করুন</button>
@@ -138,8 +124,8 @@
         <div class="sa-card">
           <h3>👑 Super Admins</h3>
           <p style="font-size: 12px; color: #666; margin-bottom: 12px;">
-            Root: <b>admin@paybook.app</b> (সবসময় অনুমোদিত)<br>
-            নিচের লিস্টে ইমেইল যোগ করলে તેরাও Super Admin হতে পারবে (তবে Firebase Auth-এ ওই ইমেইলের অ্যাকাউন্ট থাকতে হবে)।
+            Root: <b>kohinoormarble18@gmail.com</b> (সবসময় অনুমোদিত)<br>
+            নিচের লিস্টে ইমেইল যোগ করলে তারাও Super Admin হতে পারবে (Firebase Auth-এ অ্যাকাউন্ট থাকতে হবে)।
           </p>
           <div id="superadmins-list"></div>
           <div style="display: flex; gap: 8px; margin-top: 10px;">
@@ -151,6 +137,6 @@
     </div>
   </div>
 
-  <script type="module" src="js/admin.js?v=50"></script>
+  <script type="module" src="js/admin.js?v=51"></script>
 </body>
 </html>
