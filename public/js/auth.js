@@ -12,9 +12,8 @@ function showMessage(msg, type) {
   authMessage.className = type;
 }
 
-// ===== Security Question -> Clue text map =====
 const CLUE_TEXT = {
-  childhood_friend: "আপনার শৈশবের সেরা বন্ধুর নাম কী?",
+  childhood_friend: "আপনার শৈববের সেরা বন্ধুর নাম কী?",
   first_school: "আপনার প্রথম স্কুলের নাম কী?",
   mother_tongue: "আপনার মায়ের ডাকনাম কী?",
   birth_city: "আপনি কোন শহরে জন্মগ্রহণ করেছেন?"
@@ -23,7 +22,6 @@ const CLUE_TEXT = {
 // ===== SIGN-UP =====
 signupForm.addEventListener("submit", async (e) => {
   e.preventDefault();
-
   const mobile = document.getElementById("signup-mobile").value.trim();
   const altPhone = document.getElementById("signup-alt-phone").value.trim();
   const name = document.getElementById("signup-name").value.trim();
@@ -37,41 +35,40 @@ signupForm.addEventListener("submit", async (e) => {
   if (altPhone === mobile) return showMessage("AltPhone মূল নম্বরের সমান হতে পারবে না", "error");
   if (pin.length !== 6) return showMessage("পিন ৬ ডিজিটের হতে হবে", "error");
   if (panicPin.length !== 6) return showMessage("প্যানিক পিন ৬ ডিজিটের হতে হবে", "error");
-  if (!answer) return showMessage("Clue / সিকিউরিটি উত্তর দিন", "error");
+  if (!answer) return showMessage("সিকিউরিটি উত্তর দিন", "error");
 
   try {
     showMessage("অ্যাকাউন্ট তৈরি হচ্ছে...", "success");
     const authUser = await authReady;
 
     const userRef = doc(db, "users", mobile);
-    const existing = await getDoc(userRef);
-    if (existing.exists()) return showMessage("এই নম্বর দিয়ে ইতিমধ্যে অ্যাকাউন্ট আছে", "error");
+    if ((await getDoc(userRef)).exists())
+      return showMessage("এই নম্বর দিয়ে ইতিমধ্যে অ্যাকাউন্ট আছে", "error");
 
     const salt = generateSalt();
-    const pinHash = await hashPin(pin, salt);
-    const panicPinHash = await hashPin(panicPin, salt);
-    const answerHash = await hashPin(answer.toLowerCase(), salt);
-
     await setDoc(userRef, {
-      mobile,
-      altPhone,
-      name,
-      salt,
-      pinHash,
-      panicPinHash,
+      mobile, altPhone, name, salt,
+      pinHash: await hashPin(pin, salt),
+      panicPinHash: await hashPin(panicPin, salt),
       panicQId: qId,
-      panicAHash: answerHash, // clue answer hash (recovery-এর জন্য)
+      panicAHash: await hashPin(answer.toLowerCase(), salt),
       panicTimeout: 60,
       language: "bn",
       authUid: authUser.uid,
       walletBalance: 0,
+      // ⬇️ নতুন ফিল্ড (প্ল্যান ও স্ট্যাটাস)
+      status: "active",
+      plan: "free",
+      planExpiresAt: null,
+      transferredTo: null,
+      transferredAt: null,
+      deleted: false,
       createdAt: new Date()
     });
 
     localStorage.setItem("paybook_mobile", mobile);
     showMessage("সাইন-আপ সফল! ড্যাশবোর্ডে যাচ্ছে...", "success");
     setTimeout(() => window.location.href = "dashboard.html", 1500);
-
   } catch (err) {
     showMessage("সাইন-আপ এরর: " + err.message, "error");
   }
@@ -91,28 +88,46 @@ loginForm.addEventListener("submit", async (e) => {
     const snap = await getDoc(userRef);
     if (!snap.exists()) return showMessage("অ্যাকাউন্ট পাওয়া যায়নি", "error");
 
-    const user = snap.data();
-    const ok = await verifyPin(pin, user.salt, user.pinHash);
+    const userData = snap.data();
+    const ok = await verifyPin(pin, userData.salt, userData.pinHash);
     if (!ok) return showMessage("ভুল পিন", "error");
 
-    // পুরনো ইউজারে authUid না থাকলে migration
-    if (!user.authUid) {
-      try { await updateDoc(userRef, { authUid: authUser.uid }); }
-      catch (e) { console.warn("authUid migration failed:", e); }
+    // 🔴 স্ট্যাটাস চেক
+    const status = userData.status || "active";
+    if (status === "transferred") {
+      return showMessage(
+        `এই অ্যাকাউন্ট নতুন নম্বরে ট্রান্সফার হয়েছে (${userData.transferredTo || "নতুন নম্বর"})। নতুন নম্বর দিয়ে লগইন করুন।`,
+        "error"
+      );
+    }
+    if (status === "suspended") {
+      return showMessage("আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে। সুপার অ্যাডমিনের সাথে যোগাযোগ করুন।", "error");
+    }
+    if (status === "deleted") {
+      return showMessage("এই অ্যাকাউন্ট ডিলিট করা হয়েছে।", "error");
+    }
+
+    // 🟡 পুরনো ইউজারদের ডিফল্ট ফিল্ড যোগ (এককালীন)
+    const patch = {};
+    if (!userData.authUid) patch.authUid = authUser.uid;
+    if (!userData.status) patch.status = "active";
+    if (!userData.plan) patch.plan = "free";
+    if (userData.planExpiresAt === undefined) patch.planExpiresAt = null;
+    if (userData.deleted === undefined) patch.deleted = false;
+    if (Object.keys(patch).length > 0) {
+      try { await updateDoc(userRef, patch); }
+      catch (e) { console.warn("Default-field migration failed:", e); }
     }
 
     localStorage.setItem("paybook_mobile", mobile);
     showMessage("লগইন সফল!", "success");
     setTimeout(() => window.location.href = "dashboard.html", 1000);
-
   } catch (err) {
     showMessage("লগইন এরর: " + err.message, "error");
   }
 });
 
-// ====================================================
 // ===== 3-STEP PIN RECOVERY =====
-// ====================================================
 let recoveryMobile = "";
 let recoveryUser = null;
 let recoverySalt = "";
@@ -122,8 +137,7 @@ const step1 = document.getElementById("recovery-step-1");
 const step2 = document.getElementById("recovery-step-2");
 const step3 = document.getElementById("recovery-step-3");
 
-// ---- Step 1: Phone lookup ----
-document.getElementById("recovery-step1-btn").addEventListener("click", async () => {
+document.getElementById("recovery-step1-btn")?.addEventListener("click", async () => {
   const mobile = document.getElementById("recovery-mobile").value.trim();
   if (!/^[0-9]{10}$/.test(mobile))
     return showMessage("সঠিক ১০-ডিজিট মোবাইল নম্বর দিন", "error");
@@ -138,12 +152,9 @@ document.getElementById("recovery-step1-btn").addEventListener("click", async ()
     recoverySalt = recoveryUser.salt;
     recoveryAnswerHash = recoveryUser.panicAHash || recoveryUser.clueHash || "";
 
-    // Clue label দেখাও
-    let clueLabel = "";
-    if (recoveryUser.clue) clueLabel = recoveryUser.clue;
-    else if (recoveryUser.panicQId && CLUE_TEXT[recoveryUser.panicQId])
-      clueLabel = CLUE_TEXT[recoveryUser.panicQId];
-    else clueLabel = "আপনার সিকিউরিটি প্রশ্নের উত্তর দিন";
+    let clueLabel = recoveryUser.clue ||
+      (recoveryUser.panicQId && CLUE_TEXT[recoveryUser.panicQId]) ||
+      "আপনার সিকিউরিটি প্রশ্নের উত্তর দিন";
 
     document.getElementById("recovery-clue-label").innerText = clueLabel;
     document.getElementById("recovery-altphone").value = recoveryUser.altPhone || "";
@@ -156,26 +167,21 @@ document.getElementById("recovery-step1-btn").addEventListener("click", async ()
   }
 });
 
-// ---- Step 2: AltPhone + Clue answer verify ----
-document.getElementById("recovery-step2-btn").addEventListener("click", async () => {
+document.getElementById("recovery-step2-btn")?.addEventListener("click", async () => {
   const altPhone = document.getElementById("recovery-altphone").value.trim();
   const answer = document.getElementById("recovery-answer").value.trim();
+  if (!answer) return showMessage("সিকিউরিটি উত্তর দিন", "error");
 
-  if (!answer) return showMessage("Clue / সিকিউরিটি উত্তর দিন", "error");
-
-  // AltPhone check (পুরনো ইউজারে না থাকলে বাধ্যতামূলক নয়)
   const expectedAlt = (recoveryUser.altPhone || "").trim();
   if (expectedAlt && altPhone !== expectedAlt)
     return showMessage("AltPhone মিলছে না", "error");
-
   if (!/^[0-9]{10}$/.test(altPhone))
     return showMessage("সঠিক ১০-ডিজিট AltPhone দিন", "error");
 
   try {
     const ok = await verifyPin(answer.toLowerCase(), recoverySalt, recoveryAnswerHash);
-    if (!ok) return showMessage("Clue / সিকিউরিটি উত্তর ভুল", "error");
+    if (!ok) return showMessage("সিকিউরিটি উত্তর ভুল", "error");
 
-    // Step 3 দেখাও
     step2.classList.add("hidden");
     step3.classList.remove("hidden");
     showMessage("যাচাই সফল! নতুন পিন দিন।", "success");
@@ -184,16 +190,14 @@ document.getElementById("recovery-step2-btn").addEventListener("click", async ()
   }
 });
 
-document.getElementById("recovery-back-to-1").addEventListener("click", () => {
+document.getElementById("recovery-back-to-1")?.addEventListener("click", () => {
   step2.classList.add("hidden");
   step1.classList.remove("hidden");
 });
 
-// ---- Step 3: Reset PIN ----
-document.getElementById("recovery-step3-btn").addEventListener("click", async () => {
+document.getElementById("recovery-step3-btn")?.addEventListener("click", async () => {
   const newPin = document.getElementById("recovery-new-pin").value;
   const confirmPin = document.getElementById("recovery-confirm-pin").value;
-
   if (newPin.length !== 6) return showMessage("নতুন পিন ৬ ডিজিটের হতে হবে", "error");
   if (newPin !== confirmPin) return showMessage("দুটি পিন মিলছে না", "error");
 
@@ -212,9 +216,8 @@ document.getElementById("recovery-step3-btn").addEventListener("click", async ()
 
     showMessage("পিন সফলভাবে রিসেট হয়েছে! এখন লগইন করুন।", "success");
     step3.classList.add("hidden");
-    loginForm.classList.remove("hidden");
     recoveryForm.classList.add("hidden");
-
+    loginForm.classList.remove("hidden");
     document.getElementById("login-mobile").value = recoveryMobile;
   } catch (e) {
     showMessage("রিসেট ব্যর্থ: " + e.message, "error");
