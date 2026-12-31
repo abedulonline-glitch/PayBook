@@ -191,17 +191,40 @@ async function loadData() {
 }
 
 // ৩. গ্লোবাল সেটিংস ও ব্যালেন্স
+let currentUserData = {};
+let allPlansGlobal = {};
+let globalSettingsData = {};
+
 async function loadGlobalSettingsAndBalance() {
   try {
     const settingsSnap = await getDoc(doc(db, "settings", "global"));
-    if (settingsSnap.exists()) window.appSettings = settingsSnap.data();
+    if (settingsSnap.exists()) {
+      window.appSettings = settingsSnap.data();
+      globalSettingsData = settingsSnap.data();
+    }
+
+    const plansSnap = await getDoc(doc(db, "settings", "plans"));
+    if (plansSnap.exists() && plansSnap.data().plans) {
+      allPlansGlobal = plansSnap.data().plans;
+    } else {
+      allPlansGlobal = {
+        free: { price: 0, durationDays: null, partiesLimit: 5, managersLimit: 1 },
+        monthly: { price: 50, durationDays: 30, partiesLimit: 100, managersLimit: 3 },
+        halfYearly: { price: 250, durationDays: 180, partiesLimit: 200, managersLimit: 5 },
+        yearly: { price: 450, durationDays: 365, partiesLimit: 500, managersLimit: 10 },
+        fiveYear: { price: 1500, durationDays: 1825, partiesLimit: 1000, managersLimit: 20 },
+        lifetime: { price: 3000, durationDays: null, partiesLimit: 9999, managersLimit: 50 }
+      };
+    }
 
     const userSnap = await getDoc(doc(db, "users", mobile));
     if (userSnap.exists()) {
-      const bal = userSnap.data().walletBalance || 0;
+      currentUserData = userSnap.data();
+      const bal = currentUserData.walletBalance || 0;
       document.getElementById("header-balance").innerText = `₹${bal}`;
       window.userWalletBalance = bal;
-      userSalt = userSnap.data().salt; // পিন ভেরিফাইয়ের জন্য সল্ট সেভ
+      userSalt = currentUserData.salt;
+      renderPlanBanner();
     }
   } catch (e) { console.log("Settings error", e); }
 }
@@ -275,6 +298,46 @@ function renderDashboard() {
     div.onclick = () => window.location.href = `ledger.html?partyId=${party.id}&name=${encodeURIComponent(party.name)}`;
     partyContainer.appendChild(div);
   });
+}
+
+function getEffectivePlan() {
+  const plan = currentUserData.plan || "free";
+  const exp = currentUserData.planExpiresAt?.toDate?.();
+  if (plan !== "free" && plan !== "lifetime" && exp && exp.getTime() < Date.now()) {
+    return { plan: "free", expired: true };
+  }
+  return { plan, expired: false };
+}
+
+function renderPlanBanner() {
+  const eff = getEffectivePlan();
+  const exp = currentUserData.planExpiresAt?.toDate?.();
+  let msg = "", bg = "#E8F5E9", color = "#2E7D32";
+
+  if (eff.expired) {
+    msg = "🔴 প্ল্যানের মেয়াদ শেষ! আপগ্রেড করুন →";
+    bg = "#FFEBEE"; color = "#D32F2F";
+  } else if (eff.plan !== "free" && eff.plan !== "lifetime" && exp) {
+    const daysLeft = Math.ceil((exp.getTime() - Date.now()) / 86400000);
+    if (daysLeft <= 3) { msg = `🔴 মেয়াদ শেষ ${daysLeft} দিনে! আপগ্রেড করুন →`; bg = "#FFEBEE"; color = "#D32F2F"; }
+    else if (daysLeft <= 7) { msg = `🟠 মেয়াদ শেষ ${daysLeft} দিনে। →`; bg = "#FFF3E0"; color = "#E65100"; }
+    else { msg = `✅ প্ল্যান: ${eff.plan} · মেয়াদ বাকি ${daysLeft} দিন →`; }
+  } else {
+    msg = `💎 প্ল্যান: ${eff.plan.toUpperCase()} · সাবস্ক্রিপশন দেখুন →`;
+  }
+
+  let banner = document.getElementById("plan-banner");
+  if (!banner) {
+    banner = document.createElement("div");
+    banner.id = "plan-banner";
+    banner.style.cssText = "margin: 12px 16px 0; padding: 10px 12px; border-radius: 10px; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center;";
+    banner.onclick = () => window.location.href = "subscription.html";
+    const summary = document.querySelector(".summary");
+    if (summary) summary.parentNode.insertBefore(banner, summary);
+  }
+  banner.style.background = bg;
+  banner.style.color = color;
+  banner.innerText = msg;
 }
 
 window.switchTab = function(tab) {
@@ -364,7 +427,16 @@ window.processDownload = async function(reportType) {
 
 // পার্টি সেভ, প্রোফাইল, লগআউট (আগের মতো)
 document.getElementById("save-party-btn").addEventListener("click", async () => {
-  const name = document.getElementById("new-party-name").value.trim();
+  // 🔒 LIMIT CHECK
+  const eff = getEffectivePlan();
+  const planCfg = allPlansGlobal[eff.plan] || { partiesLimit: 5 };
+  if (allParties.length >= planCfg.partiesLimit) {
+    const go = confirm(`আপনার ${eff.plan.toUpperCase()} প্ল্যানের পার্টি লিমিট (${planCfg.partiesLimit}) শেষ! আপগ্রেড করতে চান?`);
+    if (go) window.location.href = "subscription.html";
+    return;
+  }
+  
+   const name = document.getElementById("new-party-name").value.trim();
   const partyMobile = document.getElementById("new-party-mobile").value.trim();
   if (!name) return alert("পার্টির নাম দিন");
   if (!/^[0-9]{10}$/.test(partyMobile)) return alert("সঠিক ১০-ডিজিটের মোবাইল নম্বর দিন");
