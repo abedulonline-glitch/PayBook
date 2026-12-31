@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PayBook</title>
-  <link rel="stylesheet" href="css/style.css?v=105">
+  <link rel="stylesheet" href="css/style.css?v=106">
 </head>
 <body>
   <div class="auth-container">
@@ -34,11 +34,11 @@
       <p>ইতিমধ্যে অ্যাকাউন্ট আছে? <a href="#" id="show-login">লগইন করুন</a></p>
     </form>
 
-    <!-- Login Form -->
+    <!-- Login Form (স্মার্ট: মোবাইল+পিন অথবা সুপার অ্যাডমিন ইমেইল+পাসওয়ার্ড) -->
     <form id="login-form">
       <h2>লগইন</h2>
-      <input type="tel" id="login-mobile" placeholder="মোবাইল নম্বর" maxlength="10" required>
-      <input type="password" id="login-pin" placeholder="৬-ডিজিট পিন" maxlength="6" required>
+      <input type="text" id="login-mobile" placeholder="মোবাইল নম্বর" autocomplete="username" required>
+      <input type="password" id="login-pin" placeholder="৬-ডিজিট পিন" autocomplete="current-password" required>
       <button type="submit">লগইন</button>
       
       <p>নতুন? <a href="#" id="show-signup">অ্যাকাউন্ট খুলুন</a></p>
@@ -49,14 +49,12 @@
     <form id="recovery-form" class="hidden">
       <h2>পিন রিকভারি</h2>
 
-      <!-- Step 1: Phone -->
       <div id="recovery-step-1">
         <p style="margin-top:0; font-size:14px; text-align:left;">ধাপ ১: মোবাইল নম্বর দিন</p>
         <input type="tel" id="recovery-mobile" placeholder="মোবাইল নম্বর (১০ ডিজিট)" maxlength="10">
         <button type="button" id="recovery-step1-btn">পরবর্তী</button>
       </div>
 
-      <!-- Step 2: Clue + AltPhone -->
       <div id="recovery-step-2" class="hidden">
         <p style="margin-top:0; font-size:14px; text-align:left;">ধাপ ২: Clue ও বিকল্প নম্বর যাচাই</p>
         <p id="recovery-clue-label" style="font-weight:bold; font-size:14px; margin-bottom:8px; text-align:left;"></p>
@@ -66,7 +64,6 @@
         <button type="button" id="recovery-back-to-1" style="background:#eee;color:#333;margin-top:8px;">পেছনে যান</button>
       </div>
 
-      <!-- Step 3: New PIN -->
       <div id="recovery-step-3" class="hidden">
         <p style="margin-top:0; font-size:14px; text-align:left;">ধাপ ৩: নতুন পিন সেট করুন</p>
         <input type="password" id="recovery-new-pin" placeholder="নতুন ৬-ডিজিট পিন" maxlength="6">
@@ -79,7 +76,6 @@
   </div>
 
   <script>
-    // ফর্ম সুইচিং
     const loginForm = document.getElementById('login-form');
     const signupForm = document.getElementById('signup-form');
     const recoveryForm = document.getElementById('recovery-form');
@@ -91,30 +87,19 @@
     }
 
     document.getElementById('show-signup').addEventListener('click', function(e) {
-      e.preventDefault();
-      hideAll();
-      signupForm.classList.remove('hidden');
+      e.preventDefault(); hideAll(); signupForm.classList.remove('hidden');
     });
-
     document.getElementById('show-login').addEventListener('click', function(e) {
-      e.preventDefault();
-      hideAll();
-      loginForm.classList.remove('hidden');
+      e.preventDefault(); hideAll(); loginForm.classList.remove('hidden');
     });
-
     document.getElementById('show-forgot').addEventListener('click', function(e) {
-      e.preventDefault();
-      hideAll();
-      recoveryForm.classList.remove('hidden');
+      e.preventDefault(); hideAll(); recoveryForm.classList.remove('hidden');
     });
-
     document.getElementById('back-to-login').addEventListener('click', function(e) {
-      e.preventDefault();
-      hideAll();
-      loginForm.classList.remove('hidden');
+      e.preventDefault(); hideAll(); loginForm.classList.remove('hidden');
     });
   </script>
 
-  <script type="module" src="js/auth.js?v=105"></script>
+  <script type="module" src="js/auth.js?v=106"></script>
 </body>
 </html>
